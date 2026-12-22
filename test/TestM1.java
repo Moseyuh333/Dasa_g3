@@ -1,6 +1,7 @@
 import algorithms.QuadraticSorts.BubbleSort;
 import algorithms.QuadraticSorts.InsertionSort;
 import algorithms.QuadraticSorts.SelectionSort;
+import algorithms.QuadraticSorts.ShellSort;
 import core.DataGenerator;
 import core.DataType;
 import core.Metrics;
@@ -175,7 +176,9 @@ public class TestM1 {
     }
 
     private static void testSortEdgeCases() {
-        SortingAlgorithm[] algos = {new BubbleSort(), new SelectionSort(), new InsertionSort()};
+        SortingAlgorithm[] algos = {
+            new BubbleSort(), new SelectionSort(), new InsertionSort(), new ShellSort()
+        };
         int[][] edgeCases = {
             {},
             {42},
@@ -203,7 +206,9 @@ public class TestM1 {
     }
 
     private static void testSortAllDistributions() {
-        SortingAlgorithm[] algos = {new BubbleSort(), new SelectionSort(), new InsertionSort()};
+        SortingAlgorithm[] algos = {
+            new BubbleSort(), new SelectionSort(), new InsertionSort(), new ShellSort()
+        };
         int[] sizes = {100, 1_000};
         Metrics m = new Metrics();
 
@@ -222,13 +227,23 @@ public class TestM1 {
                 }
             }
         }
-        pass("QuadraticSorts correctness on all 5 DataTypes at sizes 100 and 1,000");
+        // Verify ShellSort on a larger 50,000-element RANDOM array (exercises multi-level Knuth gaps)
+        int[] largeRandom = DataGenerator.generate(DataType.RANDOM, 50_000);
+        int[] largeExpected = largeRandom.clone();
+        Arrays.sort(largeExpected);
+        ShellSort shellLarge = new ShellSort();
+        m.reset();
+        shellLarge.sort(largeRandom, m);
+        assert Arrays.equals(largeRandom, largeExpected) : "ShellSort failed on RANDOM size=50,000";
+
+        pass("QuadraticSorts & ShellSort correctness on all 5 DataTypes at sizes 100 and 1,000 (+50k ShellSort)");
     }
 
     private static void testMetricAccuracyAndReset() {
         BubbleSort bubble = new BubbleSort();
         SelectionSort selection = new SelectionSort();
         InsertionSort insertion = new InsertionSort();
+        ShellSort shell = new ShellSort();
         Metrics m = new Metrics();
 
         int[] sorted5 = {1, 2, 3, 4, 5};
@@ -265,6 +280,46 @@ public class TestM1 {
         insertion.sort(reversed5.clone(), m);
         assert m.comparisons == 10 && m.swaps == 14 :
             "InsertionSort reversed metrics mismatch: cmp=" + m.comparisons + ", swp=" + m.swaps;
+
+        // ShellSort analytical cases (n = 5 uses h = 1; n = 15 uses Knuth gaps h = 4, 1)
+        m.reset();
+        shell.sort(sorted5.clone(), m);
+        assert m.comparisons == 4 && m.swaps == 0 :
+            "ShellSort sorted5 metrics mismatch: cmp=" + m.comparisons + ", swp=" + m.swaps;
+
+        m.reset();
+        shell.sort(reversed5.clone(), m);
+        assert m.comparisons == 10 && m.swaps == 14 :
+            "ShellSort reversed5 metrics mismatch: cmp=" + m.comparisons + ", swp=" + m.swaps;
+
+        int[] sorted15 = new int[15];
+        int[] reversed15 = new int[15];
+        for (int i = 0; i < 15; i++) {
+            sorted15[i] = i;
+            reversed15[i] = 14 - i;
+        }
+        m.reset();
+        shell.sort(sorted15.clone(), m);
+        // n = 15, n/3 = 5 -> Knuth gaps h = 4 (11 comparisons) and h = 1 (14 comparisons) => 25
+        assert m.comparisons == 25 && m.swaps == 0 :
+            "ShellSort sorted15 metrics mismatch: cmp=" + m.comparisons + ", swp=" + m.swaps;
+
+        int[] expected15 = reversed15.clone();
+        Arrays.sort(expected15);
+        int[] shellRev15 = reversed15.clone();
+        m.reset();
+        shell.sort(shellRev15, m);
+        assert Arrays.equals(shellRev15, expected15) : "ShellSort failed on reversed15";
+
+        for (int sz : new int[]{100, 1_000}) {
+            int[] rev = DataGenerator.generate(DataType.REVERSED, sz);
+            Metrics mIns = new Metrics();
+            Metrics mShl = new Metrics();
+            insertion.sort(rev.clone(), mIns);
+            shell.sort(rev.clone(), mShl);
+            assert mShl.comparisons < mIns.comparisons && mShl.swaps < mIns.swaps :
+                "ShellSort should do strictly fewer ops than InsertionSort on REVERSED size=" + sz;
+        }
 
         // Metrics.reset()
         m.comparisons = 123;

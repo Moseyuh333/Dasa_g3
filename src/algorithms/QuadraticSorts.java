@@ -4,7 +4,8 @@ import core.Metrics;
 import core.SortingAlgorithm;
 
 /**
- * Instrumented implementations of O(n^2) comparison-based sorting algorithms.
+ * Instrumented implementations of O(n^2) comparison-based sorting algorithms,
+ * plus Knuth-gap ShellSort as an adaptive gap-based insertion sort extension.
  */
 public class QuadraticSorts {
 
@@ -121,6 +122,55 @@ public class QuadraticSorts {
                     arr[j + 1] = key;
                     m.swaps++;
                 }
+            }
+        }
+    }
+
+    /**
+     * Shell Sort using Knuth's gap sequence (h = 3*h + 1, starting from largest h &lt; n / 3).
+     * Instrumented consistently with {@link InsertionSort}.
+     */
+    public static class ShellSort implements SortingAlgorithm {
+        @Override
+        public String getName() {
+            return "ShellSort";
+        }
+
+        @Override
+        public void sort(int[] arr, Metrics m) {
+            if (arr == null || arr.length <= 1) {
+                return;
+            }
+            if (m == null) {
+                m = new Metrics();
+            }
+
+            int n = arr.length;
+            int h = 1;
+            while (3L * h + 1 < n / 3) {
+                h = 3 * h + 1;
+            }
+
+            while (h >= 1) {
+                for (int i = h; i < n; i++) {
+                    int key = arr[i];
+                    int j = i - h;
+                    while (j >= 0) {
+                        m.comparisons++;
+                        if (arr[j] > key) {
+                            arr[j + h] = arr[j];
+                            m.swaps++;
+                            j -= h;
+                        } else {
+                            break;
+                        }
+                    }
+                    if (j + h != i) {
+                        arr[j + h] = key;
+                        m.swaps++;
+                    }
+                }
+                h /= 3;
             }
         }
     }

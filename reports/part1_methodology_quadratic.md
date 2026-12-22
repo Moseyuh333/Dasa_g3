@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-This report establishes the experimental methodology for empirical benchmarking of sorting algorithms in Java (JDK 22) and presents the theoretical and empirical analysis of three foundational $O(n^2)$ comparison-based sorting algorithms: **Bubble Sort** (with early-exit optimization), **Selection Sort**, and **Insertion Sort** (shift-based).
+This report establishes the experimental methodology for empirical benchmarking of sorting algorithms in Java (JDK 22) and presents the theoretical and empirical analysis of three foundational $O(n^2)$ comparison-based sorting algorithms—**Bubble Sort** (with early-exit optimization), **Selection Sort**, and **Insertion Sort** (shift-based)—along with **Shell Sort** (Knuth gap sequence) as an adaptive gap-based extension.
 
 ---
 
@@ -61,6 +61,7 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | **BubbleSort** (early-exit) | $\Theta(n)$ ($n - 1$) | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $O(1)$ | Yes | Yes |
 | **SelectionSort** | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $O(n)$ ($\le n - 1$) | $O(n)$ ($\le n - 1$) | $O(1)$ | No | No |
 | **InsertionSort** (shift-based) | $\Theta(n)$ ($n - 1$) | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2} + n - 1$) | $O(1)$ | Yes | Yes |
+| **ShellSort** (Knuth gaps) | $O(n \log_3 n)$ | $\approx O(n^{1.25})\text{--}O(n^{1.5})$ | $O(n^{3/2})$ | $0$ | $\approx O(n^{1.25})\text{--}O(n^{1.5})$ | $O(n^{3/2})$ | $O(1)$ | No | Yes |
 
 ### 3.2 Structural Notes on Instrumented Implementations
 
@@ -74,6 +75,9 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 3. **InsertionSort (`algorithms.QuadraticSorts.InsertionSort`):**
    - Shift-based inner loop instruments `m.comparisons++` before `if (arr[j] > key)` so terminating comparisons are counted accurately ($n - 1$ comparisons, $0$ writes on `SORTED`).
    - Each element shift (`arr[j + 1] = arr[j]`) and non-trivial final key placement (`j + 1 != i`) increments `m.swaps`. On `NEARLY_SORTED`, localized inversions keep the inner loop short, yielding near-$O(n)$ behavior.
+4. **ShellSort (`algorithms.QuadraticSorts.ShellSort`):**
+   - Implements Knuth's gap sequence $h_k = \frac{3^k - 1}{2}$ (`h = 3*h + 1`, starting from the largest $h < n / 3$ and stepping down via `h /= 3` to $h = 1$).
+   - Each $h$-pass executes the same shift-based insertion loop and `m.comparisons++` / `m.swaps++` instrumentation as `InsertionSort`, allowing direct operation-count comparison. Long-distance swaps break stability, while pre-sorting across large gaps eliminates distant inversions before the final $h = 1$ pass.
 
 ---
 
@@ -116,6 +120,41 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 | `FEW_UNIQUE` | 1,000,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 
+#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, Knuth Gaps)
+
+| DataType | Size | Time (ms) | Comparisons | Swaps |
+|---|---:|---:|---:|---:|
+| `RANDOM` | 1,000 | 0.065 | 14,285 | 12,943 |
+| `RANDOM` | 10,000 | 0.838 | 228,012 | 206,438 |
+| `RANDOM` | 50,000 | 4.684 | 1,608,408 | 1,493,621 |
+| `RANDOM` | 100,000 | 13.145 | 3,847,603 | 3,593,397 |
+| `RANDOM` | 500,000 | 62.174 | 25,962,383 | 24,645,723 |
+| `RANDOM` | 1,000,000 | 145.318 | 67,008,240 | 64,212,106 |
+| `SORTED` | 1,000 | 0.004 | 4,821 | 0 |
+| `SORTED` | 10,000 | 0.054 | 75,084 | 0 |
+| `SORTED` | 50,000 | 0.327 | 435,243 | 0 |
+| `SORTED` | 100,000 | 1.133 | 955,719 | 0 |
+| `SORTED` | 500,000 | 8.831 | 5,367,146 | 0 |
+| `SORTED` | 1,000,000 | 11.863 | 11,601,426 | 0 |
+| `NEARLY_SORTED` | 1,000 | 0.006 | 4,869 | 93 |
+| `NEARLY_SORTED` | 10,000 | 0.067 | 75,564 | 951 |
+| `NEARLY_SORTED` | 50,000 | 0.386 | 437,611 | 4,677 |
+| `NEARLY_SORTED` | 100,000 | 0.838 | 960,477 | 9,395 |
+| `NEARLY_SORTED` | 500,000 | 4.336 | 5,391,054 | 47,222 |
+| `NEARLY_SORTED` | 1,000,000 | 9.666 | 11,649,076 | 94,176 |
+| `REVERSED` | 1,000 | 0.011 | 9,894 | 8,661 |
+| `REVERSED` | 10,000 | 0.130 | 121,986 | 96,520 |
+| `REVERSED` | 50,000 | 0.783 | 727,384 | 560,453 |
+| `REVERSED` | 100,000 | 1.598 | 1,504,850 | 1,092,666 |
+| `REVERSED` | 500,000 | 9.171 | 8,866,688 | 6,589,196 |
+| `REVERSED` | 1,000,000 | 18.417 | 17,616,008 | 12,194,660 |
+| `FEW_UNIQUE` | 1,000 | 0.021 | 8,831 | 5,929 |
+| `FEW_UNIQUE` | 10,000 | 0.279 | 109,215 | 56,047 |
+| `FEW_UNIQUE` | 50,000 | 1.753 | 634,216 | 305,820 |
+| `FEW_UNIQUE` | 100,000 | 3.300 | 1,338,640 | 605,863 |
+| `FEW_UNIQUE` | 500,000 | 17.469 | 7,520,394 | 3,231,281 |
+| `FEW_UNIQUE` | 1,000,000 | 36.022 | 15,648,411 | 6,292,263 |
+
 *\* Capped at 1 run due to exceeding the 15,000 ms single-run threshold.*
 
 #### SelectionSort (`algorithms.QuadraticSorts.SelectionSort`)
@@ -153,6 +192,41 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 | `FEW_UNIQUE` | 1,000,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 
+#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, Knuth Gaps)
+
+| DataType | Size | Time (ms) | Comparisons | Swaps |
+|---|---:|---:|---:|---:|
+| `RANDOM` | 1,000 | 0.065 | 14,285 | 12,943 |
+| `RANDOM` | 10,000 | 0.838 | 228,012 | 206,438 |
+| `RANDOM` | 50,000 | 4.684 | 1,608,408 | 1,493,621 |
+| `RANDOM` | 100,000 | 13.145 | 3,847,603 | 3,593,397 |
+| `RANDOM` | 500,000 | 62.174 | 25,962,383 | 24,645,723 |
+| `RANDOM` | 1,000,000 | 145.318 | 67,008,240 | 64,212,106 |
+| `SORTED` | 1,000 | 0.004 | 4,821 | 0 |
+| `SORTED` | 10,000 | 0.054 | 75,084 | 0 |
+| `SORTED` | 50,000 | 0.327 | 435,243 | 0 |
+| `SORTED` | 100,000 | 1.133 | 955,719 | 0 |
+| `SORTED` | 500,000 | 8.831 | 5,367,146 | 0 |
+| `SORTED` | 1,000,000 | 11.863 | 11,601,426 | 0 |
+| `NEARLY_SORTED` | 1,000 | 0.006 | 4,869 | 93 |
+| `NEARLY_SORTED` | 10,000 | 0.067 | 75,564 | 951 |
+| `NEARLY_SORTED` | 50,000 | 0.386 | 437,611 | 4,677 |
+| `NEARLY_SORTED` | 100,000 | 0.838 | 960,477 | 9,395 |
+| `NEARLY_SORTED` | 500,000 | 4.336 | 5,391,054 | 47,222 |
+| `NEARLY_SORTED` | 1,000,000 | 9.666 | 11,649,076 | 94,176 |
+| `REVERSED` | 1,000 | 0.011 | 9,894 | 8,661 |
+| `REVERSED` | 10,000 | 0.130 | 121,986 | 96,520 |
+| `REVERSED` | 50,000 | 0.783 | 727,384 | 560,453 |
+| `REVERSED` | 100,000 | 1.598 | 1,504,850 | 1,092,666 |
+| `REVERSED` | 500,000 | 9.171 | 8,866,688 | 6,589,196 |
+| `REVERSED` | 1,000,000 | 18.417 | 17,616,008 | 12,194,660 |
+| `FEW_UNIQUE` | 1,000 | 0.021 | 8,831 | 5,929 |
+| `FEW_UNIQUE` | 10,000 | 0.279 | 109,215 | 56,047 |
+| `FEW_UNIQUE` | 50,000 | 1.753 | 634,216 | 305,820 |
+| `FEW_UNIQUE` | 100,000 | 3.300 | 1,338,640 | 605,863 |
+| `FEW_UNIQUE` | 500,000 | 17.469 | 7,520,394 | 3,231,281 |
+| `FEW_UNIQUE` | 1,000,000 | 36.022 | 15,648,411 | 6,292,263 |
+
 #### InsertionSort (`algorithms.QuadraticSorts.InsertionSort`)
 
 | DataType | Size | Time (ms) | Comparisons | Swaps |
@@ -187,6 +261,41 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 100,000 | 1,440.790 | 2,275,080,326 | 2,275,071,317 |
 | `FEW_UNIQUE` | 500,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 | `FEW_UNIQUE` | 1,000,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
+
+#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, Knuth Gaps)
+
+| DataType | Size | Time (ms) | Comparisons | Swaps |
+|---|---:|---:|---:|---:|
+| `RANDOM` | 1,000 | 0.065 | 14,285 | 12,943 |
+| `RANDOM` | 10,000 | 0.838 | 228,012 | 206,438 |
+| `RANDOM` | 50,000 | 4.684 | 1,608,408 | 1,493,621 |
+| `RANDOM` | 100,000 | 13.145 | 3,847,603 | 3,593,397 |
+| `RANDOM` | 500,000 | 62.174 | 25,962,383 | 24,645,723 |
+| `RANDOM` | 1,000,000 | 145.318 | 67,008,240 | 64,212,106 |
+| `SORTED` | 1,000 | 0.004 | 4,821 | 0 |
+| `SORTED` | 10,000 | 0.054 | 75,084 | 0 |
+| `SORTED` | 50,000 | 0.327 | 435,243 | 0 |
+| `SORTED` | 100,000 | 1.133 | 955,719 | 0 |
+| `SORTED` | 500,000 | 8.831 | 5,367,146 | 0 |
+| `SORTED` | 1,000,000 | 11.863 | 11,601,426 | 0 |
+| `NEARLY_SORTED` | 1,000 | 0.006 | 4,869 | 93 |
+| `NEARLY_SORTED` | 10,000 | 0.067 | 75,564 | 951 |
+| `NEARLY_SORTED` | 50,000 | 0.386 | 437,611 | 4,677 |
+| `NEARLY_SORTED` | 100,000 | 0.838 | 960,477 | 9,395 |
+| `NEARLY_SORTED` | 500,000 | 4.336 | 5,391,054 | 47,222 |
+| `NEARLY_SORTED` | 1,000,000 | 9.666 | 11,649,076 | 94,176 |
+| `REVERSED` | 1,000 | 0.011 | 9,894 | 8,661 |
+| `REVERSED` | 10,000 | 0.130 | 121,986 | 96,520 |
+| `REVERSED` | 50,000 | 0.783 | 727,384 | 560,453 |
+| `REVERSED` | 100,000 | 1.598 | 1,504,850 | 1,092,666 |
+| `REVERSED` | 500,000 | 9.171 | 8,866,688 | 6,589,196 |
+| `REVERSED` | 1,000,000 | 18.417 | 17,616,008 | 12,194,660 |
+| `FEW_UNIQUE` | 1,000 | 0.021 | 8,831 | 5,929 |
+| `FEW_UNIQUE` | 10,000 | 0.279 | 109,215 | 56,047 |
+| `FEW_UNIQUE` | 50,000 | 1.753 | 634,216 | 305,820 |
+| `FEW_UNIQUE` | 100,000 | 3.300 | 1,338,640 | 605,863 |
+| `FEW_UNIQUE` | 500,000 | 17.469 | 7,520,394 | 3,231,281 |
+| `FEW_UNIQUE` | 1,000,000 | 36.022 | 15,648,411 | 6,292,263 |
 
 ### 4.2 Raw CSV Summary Output
 
@@ -282,6 +391,36 @@ InsertionSort,FEW_UNIQUE,50000,350.972,565332828,565328358
 InsertionSort,FEW_UNIQUE,100000,1440.790,2275080326,2275071317
 InsertionSort,FEW_UNIQUE,500000,TIMEOUT_SKIPPED,TIMEOUT_SKIPPED,TIMEOUT_SKIPPED
 InsertionSort,FEW_UNIQUE,1000000,TIMEOUT_SKIPPED,TIMEOUT_SKIPPED,TIMEOUT_SKIPPED
+ShellSort,RANDOM,1000,0.065,14285,12943
+ShellSort,RANDOM,10000,0.838,228012,206438
+ShellSort,RANDOM,50000,4.684,1608408,1493621
+ShellSort,RANDOM,100000,13.145,3847603,3593397
+ShellSort,RANDOM,500000,62.174,25962383,24645723
+ShellSort,RANDOM,1000000,145.318,67008240,64212106
+ShellSort,SORTED,1000,0.004,4821,0
+ShellSort,SORTED,10000,0.054,75084,0
+ShellSort,SORTED,50000,0.327,435243,0
+ShellSort,SORTED,100000,1.133,955719,0
+ShellSort,SORTED,500000,8.831,5367146,0
+ShellSort,SORTED,1000000,11.863,11601426,0
+ShellSort,NEARLY_SORTED,1000,0.006,4869,93
+ShellSort,NEARLY_SORTED,10000,0.067,75564,951
+ShellSort,NEARLY_SORTED,50000,0.386,437611,4677
+ShellSort,NEARLY_SORTED,100000,0.838,960477,9395
+ShellSort,NEARLY_SORTED,500000,4.336,5391054,47222
+ShellSort,NEARLY_SORTED,1000000,9.666,11649076,94176
+ShellSort,REVERSED,1000,0.011,9894,8661
+ShellSort,REVERSED,10000,0.130,121986,96520
+ShellSort,REVERSED,50000,0.783,727384,560453
+ShellSort,REVERSED,100000,1.598,1504850,1092666
+ShellSort,REVERSED,500000,9.171,8866688,6589196
+ShellSort,REVERSED,1000000,18.417,17616008,12194660
+ShellSort,FEW_UNIQUE,1000,0.021,8831,5929
+ShellSort,FEW_UNIQUE,10000,0.279,109215,56047
+ShellSort,FEW_UNIQUE,50000,1.753,634216,305820
+ShellSort,FEW_UNIQUE,100000,3.300,1338640,605863
+ShellSort,FEW_UNIQUE,500000,17.469,7520394,3231281
+ShellSort,FEW_UNIQUE,1000000,36.022,15648411,6292263
 ```
 
 ---
@@ -316,4 +455,24 @@ InsertionSort,FEW_UNIQUE,1000000,TIMEOUT_SKIPPED,TIMEOUT_SKIPPED,TIMEOUT_SKIPPED
     - `InsertionSort` `SORTED`: $0.002 \to 0.022\text{ ms}$ ($\approx 11.0\times$) and $0.022 \to 0.200\text{ ms}$ ($9.1\times$).
     - `InsertionSort` `NEARLY_SORTED`: $0.002 \to 0.024\text{ ms}$ ($\approx 12.0\times$) and $0.024 \to 0.246\text{ ms}$ ($10.3\times$).
     - `BubbleSort` `NEARLY_SORTED`: $0.002 \to 0.021\text{ ms}$ ($\approx 10.5\times$) and $0.021 \to 0.193\text{ ms}$ ($9.2\times$).
+
+### 5.5 InsertionSort vs. ShellSort: Breaking the $O(n^2)$ Barrier
+
+While `InsertionSort` is bounded by $\Theta(n^2)$ on disordered inputs—because each adjacent shift eliminates at most **one inversion**—`ShellSort` uses Knuth's gap sequence ($h = 3h + 1$, starting at the largest $h < n/3$) to $h$-sort subarrays across wide strides before narrowing to $h = 1$.
+
+1. **Eliminating Distant Inversions:** On an array of size $n = 100{,}000$, `ShellSort` executes 10 gap passes ($h = 29524, 9841, 3280, 1093, 364, 121, 40, 13, 4, 1$). Early large-$h$ passes jump elements across thousands of indices in $O(1)$ shifts, rapidly collapsing the total inversion count so that the final $h = 1$ pass receives a nearly-sorted array.
+2. **Head-to-Head Empirical Comparison ($n = 100{,}000$, JDK 22):**
+
+| DataType | InsertionSort Time (ms) | ShellSort Time (ms) | Speedup | InsertionSort Comparisons | ShellSort Comparisons |
+|---|---:|---:|---:|---:|---:|
+| `RANDOM` | 1,904.171 | 13.145 | **144.9$\times$** | 2,505,047,677 | 3,847,603 |
+| `REVERSED` | 3,761.751 | 1.598 | **2,354.0$\times$** | 4,999,950,000 | 1,504,850 |
+| `FEW_UNIQUE` | 1,440.790 | 3.300 | **436.6$\times$** | 2,275,080,326 | 1,338,640 |
+| `SORTED` | 0.200 | 1.133 | 0.18$\times$ | 99,999 | 955,719 |
+| `NEARLY_SORTED` | 0.246 | 0.838 | 0.29$\times$ | 104,757 | 960,477 |
+
+3. **Breaking $O(n^2)$ Scaling & Large-$n$ Viability:**
+   - **Sub-quadratic growth:** On `RANDOM`, `ShellSort` comparisons grow by $16.87\times$ from $n = 10{,}000$ to $100{,}000$ ($\log_{10} \approx 1.23$) and $17.42\times$ from $100{,}000$ to $1{,}000{,}000$ ($\log_{10} \approx 1.24$), with runtime scaling $15.69\times$ ($0.838 \to 13.145\text{ ms}$) and $11.06\times$ ($13.145 \to 145.318\text{ ms}$)—empirically confirming $O(n^{1.23})\text{--}O(n^{1.25})$ behavior well below $O(n^2)$ ($\approx 100\times$ per $10\times$ growth).
+   - **Scale boundary:** `InsertionSort` is `TIMEOUT_SKIPPED` beyond $n = 100{,}000$, whereas `ShellSort` completes $n = 1{,}000{,}000$ `RANDOM` in **$145.318\text{ ms}$** and `REVERSED` in **$18.417\text{ ms}$**.
+   - **Pre-sorted trade-off:** On `SORTED` and `NEARLY_SORTED`, `InsertionSort` wins ($0.200\text{ ms}$ vs. $1.133\text{ ms}$ at $n = 100{,}000$) because it executes a single $O(n)$ pass ($n - 1$ comparisons), whereas `ShellSort` incurs $\sum_{k}(n - h_k) = O(n \log_3 n)$ pass overhead across all gap levels ($955{,}719$ comparisons, $0$ swaps).
 
