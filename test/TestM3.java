@@ -34,7 +34,28 @@ public class TestM3 {
         }
     }
 
+    static void testNullInputs() {
+        int[] input = new Random(42).ints(128, -256, 257).toArray();
+        int[] expected = input.clone();
+        Arrays.sort(expected);
+        for (SortingAlgorithm s : sorts) {
+            Metrics m = new Metrics();
+            m.comparisons = 5;
+            m.swaps = 3;
+            m.timeMs = 1.5;
+            s.sort(null, m);
+            check(m.comparisons == 5 && m.swaps == 3 && m.timeMs == 1.5,
+                    s.getName() + " changed metrics for a null array");
+            s.sort(null, null);
+
+            int[] actual = input.clone();
+            s.sort(actual, null);
+            check(Arrays.equals(actual, expected), s.getName() + " failed without metrics");
+        }
+    }
+
     static void tests() {
+        testNullInputs();
         int min = Integer.MIN_VALUE, max = Integer.MAX_VALUE;
         for (int[] a : new int[][]{{}, {1}, {2,1}, {0,0,0}, {min,min+1,min}, {max,max-2},
                 {max,min,-1,0,256,-256,255,-255}, {-5,9999995}, {-5,9999996}}) verify(a);

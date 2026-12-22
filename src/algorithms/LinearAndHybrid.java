@@ -5,7 +5,10 @@ import core.SortingAlgorithm;
 import java.util.Arrays;
 import java.util.List;
 
-/** Module 3. The benchmark runner owns timing and resets Metrics before each trial. */
+/**
+ * The runner owns timing and resets Metrics before each trial.
+ * As in Modules 1 and 2, a null array is ignored and metrics are optional.
+ */
 public final class LinearAndHybrid {
     private LinearAndHybrid() {}
 
@@ -23,6 +26,8 @@ public final class LinearAndHybrid {
 
         /** @throws IllegalArgumentException before modifying input if max - min exceeds MAX_SPAN */
         @Override public void sort(int[] arr, Metrics m) {
+            if (arr == null) return;
+            if (m == null) m = new Metrics();
             m.comparisons = 0;
             m.swaps = 0;
             if (arr.length < 2) return;
@@ -53,6 +58,8 @@ public final class LinearAndHybrid {
         @Override public String getName() { return "RadixSortLSD"; }
 
         @Override public void sort(int[] arr, Metrics m) {
+            if (arr == null) return;
+            if (m == null) m = new Metrics();
             m.comparisons = 0;
             m.swaps = 0;
             if (arr.length < 2) return;
@@ -90,6 +97,8 @@ public final class LinearAndHybrid {
         @Override public String getName() { return "HybridQuick_K" + thresholdK; }
 
         @Override public void sort(int[] arr, Metrics m) {
+            if (arr == null) return;
+            if (m == null) m = new Metrics();
             m.comparisons = 0;
             m.swaps = 0;
             sortRange(arr, 0, arr.length - 1, m);
@@ -151,8 +160,9 @@ public final class LinearAndHybrid {
         @Override public String getName() { return "JavaBuiltinSort"; }
 
         @Override public void sort(int[] arr, Metrics m) {
+            if (arr == null) return;
             // Arrays.sort does not expose operation counts.
-            m.comparisons = m.swaps = -1;
+            if (m != null) m.comparisons = m.swaps = -1;
             Arrays.sort(arr);
         }
     }
