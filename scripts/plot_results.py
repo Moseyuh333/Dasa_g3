@@ -53,15 +53,20 @@ if not rand_df.empty:
     plt.savefig(RESULTS_DIR / "chart_time_loglog.png", dpi=300)
     plt.close()
 
-# (b) Input Sensitivity at N = 100,000
-sub_100k = valid[valid["Size"] == 100000]
-if not sub_100k.empty:
-    piv = sub_100k.pivot_table(
+# (b) Input Sensitivity at target_size (100,000 if present, else max Size)
+target_size = None
+sub_target = pd.DataFrame()
+if not valid.empty:
+    target_size = 100000 if (valid["Size"] == 100000).any() else int(valid["Size"].max())
+    sub_target = valid[valid["Size"] == target_size]
+
+if not sub_target.empty:
+    piv = sub_target.pivot_table(
         index="DataType", columns="Algorithm", values="Time_ms", aggfunc="median"
     )
     piv.plot(kind="bar", figsize=(11, 5.5), logy=True)
     plt.ylabel("Execution Time (ms, log scale)")
-    plt.title("Input Sensitivity at N = 100,000")
+    plt.title(f"Input Sensitivity at N = {target_size:,}")
     plt.grid(axis="y", linestyle="--", alpha=0.5)
     plt.legend(fontsize=8, ncol=2)
     plt.tight_layout()
@@ -87,13 +92,13 @@ if not hyb.empty:
     plt.close()
 
 # (d) Comparisons vs. Swaps breakdown (exclude uncounted sentinels like JavaBuiltinSort = -1)
-if not sub_100k.empty:
-    ops = sub_100k.groupby("Algorithm")[["Comparisons", "Swaps"]].mean()
+if not sub_target.empty:
+    ops = sub_target.groupby("Algorithm")[["Comparisons", "Swaps"]].mean()
     ops = ops[(ops["Comparisons"] > 0) & (ops["Swaps"] > 0)]
     if not ops.empty:
         ops.plot(kind="bar", figsize=(10, 5), logy=True)
         plt.ylabel("Operation Count (log scale)")
-        plt.title("Comparisons vs. Swaps at N = 100,000")
+        plt.title(f"Comparisons vs. Swaps at N = {target_size:,}")
         plt.grid(axis="y", linestyle="--", alpha=0.5)
         plt.tight_layout()
         plt.savefig(RESULTS_DIR / "chart_ops_breakdown.png", dpi=300)

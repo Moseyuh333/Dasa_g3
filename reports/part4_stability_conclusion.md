@@ -17,4 +17,3 @@ Sắp xếp danh sách `Student` theo `name` trước rồi theo `score`:
 | Dữ liệu lớn, mảng nguyên thủy, không cần ổn định | **QuickSort** (Median-of-Three / Random) hoặc **HybridQuick** | Ít bộ nhớ phụ, cache-friendly. |
 | Cần giữ nguyên thứ tự gốc (Stability) | **MergeSort / TimSort** | Ổn định, đảm bảo $O(n \log n)$. |
 | Số nguyên trong miền giá trị hẹp | **CountingSort / RadixSortLSD** | Không phụ thuộc so sánh cặp, đạt tốc độ tuyến tính. |
-```[cite: 2]
