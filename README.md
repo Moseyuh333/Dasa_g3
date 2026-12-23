@@ -1,77 +1,115 @@
-# Dasa_g3 — Empirical Sorting Benchmark & Stability Analysis
+# Phân tích thực nghiệm các thuật toán sắp xếp
 
-A 4-module Java & Python empirical benchmark suite comparing **17 sorting algorithm implementations** across 5 input distributions (`RANDOM`, `SORTED`, `NEARLY_SORTED`, `REVERSED`, `FEW_UNIQUE`), sizes up to `1,000,000`, and object stability verification (`TimSort` vs. custom `QuickSort`).
+- **Tên nhóm:** Nhóm số 3
+- **Tên đề tài:** Phân tích thực nghiệm các thuật toán sắp xếp
+- **Danh sách thành viên:**
 
-## Architecture (4 Modules)
+| MSSV | Họ và tên |
+| :--- | :--- |
+| 23162012 | Phạm Lê Anh Duy |
+| 23162030 | Nguyễn Quốc Huy |
+| 23162038 | Nguyễn Hoàng Khang |
+| 23162046 | Nguyễn Minh Khôi |
 
-| Path | Module | Responsibility |
-| --- | --- | --- |
-| `src/core/` | Module 1 (Core & Quadratic) | `SortingAlgorithm`, `Metrics`, `DataType`, `DataGenerator` (`Random(42)` deterministic templates) |
-| `src/algorithms/` | Modules 1–4 (Algorithms) | `QuadraticSorts` (M1), `LogLinearSorts` (M2), `LinearAndHybrid` (M3), `ObjectStability` (M4) |
-| `src/BenchmarkRunner.java` | Module 4 (Runner) | Unified benchmark harness writing `results/benchmark_data.csv` & `results/env_info.txt` (supports `--max-size`, `--runs`, `--warmup`) |
-| `scripts/plot_results.py` | Module 4 (Visualization) | Generates 4 publication-ready PNG charts in `results/` from `results/benchmark_data.csv` |
-| `reports/` | Modules 1–4 (Analysis) | Empirical reports (`part1_methodology_quadratic.md` .. `part4_stability_conclusion.md`) & module CSVs |
-| `checkpoints/` | Modules 1–4 (Gates) | Module readiness checkpoints (`checkpoint_m1.json` .. `checkpoint_m4.json`) |
+---
 
-## Implemented Algorithms (17 Variants + Object Stability)
+## 1. Giới thiệu
 
-- **Module 1 — `QuadraticSorts` (4):**
-  - `BubbleSort` (early-exit optimization)
-  - `SelectionSort`
-  - `InsertionSort`
-  - `ShellSort` (Knuth gap sequence)
-- **Module 2 — `LogLinearSorts.allVariants()` (6):**
-  - `QuickSort_FirstPivot`
-  - `QuickSort_MiddlePivot`
-  - `QuickSort_RandomPivot`
-  - `QuickSort_MedianOfThree`
-  - `MergeSort` (top-down)
-  - `HeapSort` (iterative Floyd heapify)
-- **Module 3 — `LinearAndHybrid.variants()` (7):**
-  - `CountingSort` (bounded by `MAX_SPAN = 10_000_000`)
-  - `RadixSortLSD` (base-256 LSD radix sort, signed `int` support)
-  - `HybridQuick_K8`, `HybridQuick_K16`, `HybridQuick_K32`, `HybridQuick_K64` (QuickSort + InsertionSort cutoff `K`)
-  - `JavaBuiltinSort` (`Arrays.sort(int[])`)
-- **Module 4 — `ObjectStability`:**
-  - `ObjectStability.runStabilityCheck()` verifies that `Arrays.sort(Student[], Comparator)` (TimSort) preserves relative order of equal-score `Student` records while custom Lomuto `quickSortUnstableByScore` does not.
+Dự án xây dựng bộ khung thực nghiệm bằng **Java** và **Python** để đo đạc, đối chiếu và trực quan hóa hiệu năng của **17 biến thể thuật toán sắp xếp** trên 5 phân phối dữ liệu đầu vào (`RANDOM`, `SORTED`, `NEARLY_SORTED`, `REVERSED`, `FEW_UNIQUE`) với kích thước mảng từ `1,000` đến `1,000,000` phần tử, kết hợp kiểm chứng tính ổn định trên dữ liệu đối tượng (`ObjectStability`: `TimSort` qua `Arrays.sort` so với `QuickSort` tự cài đặt).
 
-## Build & Run Commands
+---
 
-> **Note:** On Windows PowerShell 5.1, use `;` instead of `&&` if chaining commands.
+## 2. Cấu trúc thư mục dự án (24 tệp)
 
-### 1. Compile Everything
-
-```bash
-javac -d out src/core/*.java src/algorithms/*.java src/BenchmarkRunner.java test/TestM1.java test/TestM2.java test/TestM3.java test/TestIntegration.java
+```text
+Dasa_g3/
+├── .gitignore
+├── README.md
+├── reports/
+│   ├── part1_methodology_quadratic.md
+│   ├── part2_loglinear_cache.md
+│   ├── part3_linear_hybrid.md
+│   ├── part4_stability_conclusion.md
+│   ├── results_m2.csv
+│   └── results_m3.csv
+├── results/
+│   ├── benchmark_data.csv
+│   ├── chart_hybrid_k.png
+│   ├── chart_ops_breakdown.png
+│   ├── chart_sensitivity_100k.png
+│   ├── chart_time_loglog.png
+│   └── env_info.txt
+├── scripts/
+│   └── plot_results.py
+└── src/
+    ├── BenchmarkRunner.java
+    ├── algorithms/
+    │   ├── LinearAndHybrid.java
+    │   ├── LogLinearSorts.java
+    │   ├── ObjectStability.java
+    │   └── QuadraticSorts.java
+    └── core/
+        ├── DataGenerator.java
+        ├── DataType.java
+        ├── Metrics.java
+        └── SortingAlgorithm.java
 ```
 
-### 2. Run All 4 Test Suites (with `-ea`)
+---
 
-```bash
-java -ea -cp out TestM1
-java -ea -cp out TestM2
-java -ea -cp out algorithms.TestM3
-java -ea -cp out TestIntegration
+## 3. Tổng quan 4 Module & 17 Thuật toán
+
+- **Module 1 — Nền tảng & Nhóm thuật toán $O(n^2)$ (`src/core/`, `src/algorithms/QuadraticSorts.java`):**
+  - Hợp đồng lõi: `SortingAlgorithm`, `Metrics`, `DataType`, `DataGenerator` (sinh dữ liệu nhất quán với `Random(42)`).
+  - **4 thuật toán:** `BubbleSort` (có tối ưu dừng sớm), `SelectionSort`, `InsertionSort`, `ShellSort` (dãy khoảng cách Knuth).
+- **Module 2 — Nhóm $O(n \log n)$ & Phân tích bộ nhớ (`src/algorithms/LogLinearSorts.java`):**
+  - **6 biến thể (`LogLinearSorts.allVariants()`):** `QuickSort_FirstPivot`, `QuickSort_MiddlePivot`, `QuickSort_RandomPivot`, `QuickSort_MedianOfThree`, `MergeSort` (top-down), `HeapSort` (Floyd heapify lặp).
+- **Module 3 — Nhóm Tuyến tính & Lai ghép (`src/algorithms/LinearAndHybrid.java`):**
+  - **7 biến thể (`LinearAndHybrid.variants()`):** `CountingSort` (giới hạn `MAX_SPAN = 10_000_000`), `RadixSortLSD` (cơ số 256, hỗ trợ số nguyên có dấu), `HybridQuick_K8`, `HybridQuick_K16`, `HybridQuick_K32`, `HybridQuick_K64` (QuickSort kết hợp InsertionSort theo ngưỡng `K`), và `JavaBuiltinSort` (`Arrays.sort(int[])`).
+- **Module 4 — Kiểm chứng ổn định, Runner & Trực quan hóa (`src/algorithms/ObjectStability.java`, `src/BenchmarkRunner.java`, `scripts/plot_results.py`):**
+  - `ObjectStability.runStabilityCheck()`: kiểm chứng `Arrays.sort(Student[], Comparator)` (`TimSort`) bảo toàn thứ tự tương đối của các bản ghi `Student` có điểm bằng nhau (`PASS`), trong khi `quickSortUnstableByScore` tự cài đặt không bảo toàn (`FAIL`).
+  - `BenchmarkRunner`: chạy toàn bộ 17 thuật toán trên 5 phân phối và 6 mức kích thước (`1,000` đến `1,000,000`), ghi kết quả ra `results/benchmark_data.csv` và `results/env_info.txt`.
+
+---
+
+## 4. Hướng dẫn biên dịch và chạy thực nghiệm
+
+> **Lưu ý trên Windows PowerShell 5.1:** sử dụng dấu `;` thay cho `&&` nếu ghép nhiều lệnh trên cùng một dòng.
+
+### 4.1. Biên dịch mã nguồn Java
+
+```powershell
+javac -d out src/core/*.java src/algorithms/*.java src/BenchmarkRunner.java
 ```
 
-### 3. Run Benchmarks (`BenchmarkRunner`)
+### 4.2. Chạy bộ đo hiệu năng toàn phần (`BenchmarkRunner`)
 
-**Smoke run (fast verification):**
-
-```bash
-java -cp out BenchmarkRunner --max-size 1000 --runs 2 --warmup 1
-```
-
-**Full benchmark run (all `DataGenerator.SUPPORTED_SIZES` up to `1,000,000`, 5 measured runs, 5 warm-up runs):**
-
-```bash
+```powershell
 java -cp out BenchmarkRunner
 ```
 
-### 4. Generate Charts (`plot_results.py`)
+Lệnh trên sẽ thực thi kiểm chứng `ObjectStability` và chạy benchmark đầy đủ (5 lần đo chính thức + 5 lần warm-up cho mỗi cấu hình), xuất dữ liệu ra `results/benchmark_data.csv` và thông tin môi trường ra `results/env_info.txt`.
 
-```bash
+### 4.3. Vẽ biểu đồ từ dữ liệu thực nghiệm (`plot_results.py`)
+
+```powershell
 python scripts/plot_results.py
 ```
 
-Outputs `chart_time_loglog.png`, `chart_sensitivity_100k.png`, `chart_hybrid_k.png`, and `chart_ops_100k.png` in `results/`.
+---
+
+## 5. Tổng hợp sản phẩm bàn giao (`reports/` & `results/`)
+
+### Thư mục `reports/`
+- `part1_methodology_quadratic.md`: Phương pháp luận thực nghiệm và phân tích nhóm thuật toán bậc hai (`QuadraticSorts`).
+- `part2_loglinear_cache.md`: Phân tích nhóm $O(n \log n)$, chiến lược chọn pivot, hành vi cache và bộ nhớ (kèm phụ lục số liệu `results_m2.csv`).
+- `part3_linear_hybrid.md`: Phân tích nhóm sắp xếp tuyến tính (`CountingSort`, `RadixSortLSD`) và thuật toán lai ghép `HybridQuick_K` (kèm phụ lục số liệu `results_m3.csv`).
+- `part4_stability_conclusion.md`: Kiểm chứng tính ổn định trên đối tượng (`ObjectStability`), bảng tổng hợp thực nghiệm toàn phần tại $N = 100,000$ và $N = 1,000,000$, cùng kết luận khuyến nghị.
+
+### Thư mục `results/`
+- `benchmark_data.csv`: Tập dữ liệu thực nghiệm đầy đủ (511 dòng: 1 dòng tiêu đề + 510 dòng kết quả cho 17 thuật toán $\times$ 5 phân phối $\times$ 6 kích thước).
+- `env_info.txt`: Thông số phần cứng và phiên bản Java của môi trường chạy thực nghiệm.
+- `chart_time_loglog.png`: Biểu đồ log-log thời gian thực thi theo kích thước mảng $N$.
+- `chart_sensitivity_100k.png`: Biểu đồ độ nhạy của các thuật toán theo 5 phân phối dữ liệu tại $N = 100,000$.
+- `chart_ops_breakdown.png`: Biểu đồ phân rã số phép so sánh (`Comparisons`) và hoán đổi (`Swaps`).
+- `chart_hybrid_k.png`: Biểu đồ khảo sát ngưỡng chuyển đổi `K` (`8, 16, 32, 64`) của `HybridQuick`.

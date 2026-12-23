@@ -9,9 +9,6 @@ target/
 *.ear
 hs_err_pid*
 
-# Runtime benchmark outputs
-results/
-
 # Python caches & virtual environments
 __pycache__/
 *.py[cod]

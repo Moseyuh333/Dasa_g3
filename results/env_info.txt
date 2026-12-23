@@ -1,0 +1,4 @@
+OS: Windows 11 10.0
+Arch: amd64
+Available CPUs: 12
+Java Version: 22+36-2370

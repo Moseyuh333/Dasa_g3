@@ -587,11 +587,10 @@ public final class LogLinearSorts {
 
         int inputSize = (arr == null) ? 0 : arr.length;
         Runtime runtime = Runtime.getRuntime();
-        long threadId = Thread.currentThread().getId();
 
         long heapUsedBefore = runtime.totalMemory() - runtime.freeMemory();
         long threadAllocBefore = (SUN_THREAD_MX_BEAN != null && SUN_THREAD_MX_BEAN.isThreadAllocatedMemorySupported())
-                ? SUN_THREAD_MX_BEAN.getThreadAllocatedBytes(threadId)
+                ? SUN_THREAD_MX_BEAN.getCurrentThreadAllocatedBytes()
                 : -1L;
 
         long startNs = System.nanoTime();
@@ -599,7 +598,7 @@ public final class LogLinearSorts {
         long elapsedNs = System.nanoTime() - startNs;
 
         long threadAllocAfter = (SUN_THREAD_MX_BEAN != null && SUN_THREAD_MX_BEAN.isThreadAllocatedMemorySupported())
-                ? SUN_THREAD_MX_BEAN.getThreadAllocatedBytes(threadId)
+                ? SUN_THREAD_MX_BEAN.getCurrentThreadAllocatedBytes()
                 : -1L;
         long heapUsedAfter = runtime.totalMemory() - runtime.freeMemory();
 

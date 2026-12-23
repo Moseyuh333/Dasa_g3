@@ -154,6 +154,8 @@ public class BenchmarkRunner {
                     }
                 }
                 System.gc();
+                System.out.printf("[Benchmark] Completed N=%d%n", size);
+                System.out.flush();
             }
         }
 
