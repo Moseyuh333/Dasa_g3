@@ -1,0 +1,24 @@
+{
+  "module_id": "swarm_m3",
+  "status": "READY_FOR_MERGE",
+  "files_created": [
+    "src/algorithms/LinearAndHybrid.java",
+    "test/TestM3.java",
+    "reports/part3_linear_hybrid.md",
+    "reports/results_m3.csv",
+    "checkpoints/checkpoint_m3.json"
+  ],
+  "k_values_implemented": [
+    8,
+    16,
+    32,
+    64
+  ],
+  "unit_tests_passed": true,
+  "checks_passed": 3682,
+  "core_distributions_verified": 5,
+  "benchmark_trials_verified": 1050,
+  "core_revision": "4e54f71cbc19dda3f5b3476a056cb19f28af32af",
+  "blockers": [],
+  "timestamp": "2026-12-22T11:59:11.8268226Z"
+}
