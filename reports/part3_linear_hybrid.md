@@ -38,6 +38,17 @@ Khi đoạn còn tối đa K phần tử, Hybrid dùng Insertion Sort. Tăng K g
 
 K = 64 nhanh nhất trong bốn biến thể Hybrid ở 27/30 tổ hợp. K = 32 dẫn đầu ở RANDOM cỡ 1.000 và FEW_UNIQUE cỡ 1.000.000. K = 8 dẫn đầu ở FEW_UNIQUE cỡ 1.000. Chọn K = 64 trong phạm vi đã thử. Vì đây là ngưỡng lớn nhất đã đo, chưa thể kết luận tăng K thêm sẽ làm thuật toán chậm đi.
 
+### Kiểm tra lựa chọn K bằng trung vị
+
+BenchmarkRunner của nhóm dùng trung vị thời gian, còn bảng trên dùng trung bình cộng. Để kiểm tra ảnh hưởng của cách tổng hợp, nhóm lại 1.050 dòng trong [results_m3.csv](results_m3.csv) theo thuật toán, kiểu dữ liệu và kích thước. Với mỗi tổ hợp, lấy giá trị thứ ba sau khi sắp tăng 5 thời gian. Sau đó so sánh riêng 4 ngưỡng Hybrid trên từng cặp kiểu dữ liệu và kích thước.
+
+| Cách tính thời gian | K=8 thắng | K=16 thắng | K=32 thắng | K=64 thắng |
+|---|---:|---:|---:|---:|
+| Trung bình cộng | 1 | 0 | 2 | 27 |
+| Trung vị | 3 | 0 | 3 | 24 |
+
+Ba trường hợp đổi ngưỡng dẫn đầu từ K = 64 là NEARLY_SORTED cỡ 50.000 (K = 8), RANDOM cỡ 100.000 (K = 32) và SORTED cỡ 1.000.000 (K = 8). K = 64 vẫn thắng nhiều nhất theo cả hai cách tính. Đây là hai cách tổng hợp cùng dữ liệu Module 3. Khi so với kết quả chạy chung, cần lưu ý khác biệt về máy, JVM và thứ tự chạy.
+
 ## 3.4. Đối chiếu kết quả
 
 [INSERT_CHART_M3_LINEAR_VS_LOG]
