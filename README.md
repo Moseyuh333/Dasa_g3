@@ -108,7 +108,7 @@ python scripts/plot_results.py
 
 | Tài liệu của Nhóm 03 | Bản chỉnh sửa | Bản xem nhanh |
 | --- | --- | --- |
-| Báo cáo đề tài 04 | [Word](reports/dasa230179_nhom03_de04_bao_cao.docx) | [PDF, 15 trang](reports/dasa230179_nhom03_de04_bao_cao.pdf) |
+| Báo cáo đề tài 04 | [Word](reports/dasa230179_nhom03_de04_bao_cao.docx) | [PDF, 14 trang](reports/dasa230179_nhom03_de04_bao_cao.pdf) |
 | Bài thuyết trình | [PowerPoint](reports/dasa230179_nhom03_de04_slide.pptx) | [PDF, 12 slide](reports/dasa230179_nhom03_de04_slide.pdf) |
 
 Báo cáo và slide dùng [số liệu thực nghiệm](results/benchmark_data.csv) và [thông tin môi trường tại phiên bản b9510fa](https://github.com/Moseyuh333/Dasa_g3/blob/b9510fab1a6e3c52200f2578a7091d2ccd0bdddc/results/env_info.txt).
