@@ -1,93 +1,93 @@
-# Module 1: Experimental Methodology & Quadratic Sorting Analysis
+# Phần 1: Phương pháp thực nghiệm & Phân tích các thuật toán sắp xếp bậc hai
 
-## 1. Overview
+## 1. Tổng quan
 
-This report establishes the experimental methodology for empirical benchmarking of sorting algorithms in Java (JDK 22) and presents the theoretical and empirical analysis of three foundational $O(n^2)$ comparison-based sorting algorithms—**Bubble Sort** (with early-exit optimization), **Selection Sort**, and **Insertion Sort** (shift-based)—along with **Shell Sort** (Knuth gap sequence) as an adaptive gap-based extension.
+Báo cáo này thiết lập phương pháp luận thực nghiệm để đo đạc hiệu năng các thuật toán sắp xếp trên Java (JDK 22), đồng thời trình bày phân tích lý thuyết và kết quả đo đạc thực nghiệm cho ba thuật toán sắp xếp dựa trên so sánh kinh điển có độ phức tạp $O(n^2)$—**Bubble Sort** (tối ưu dừng sớm), **Selection Sort**, và **Insertion Sort** (dịch chuyển phần tử)—cùng **Shell Sort** (chuỗi bước nhảy Knuth) như một mở rộng thích nghi dựa trên khoảng cách bước nhảy.
 
 ---
 
-## 2. Experimental Methodology
+## 2. Phương pháp thực nghiệm
 
-### 2.1 Test Environment
+### 2.1 Môi trường thử nghiệm
 
-| Component | Specification |
+| Thành phần | Thông số kỹ thuật |
 |---|---|
-| **OS** | Windows (x64, Build 26100) |
+| **Hệ điều hành (OS)** | Windows (x64, Build 26100) |
 | **CPU** | 12th Gen Intel(R) Core(TM) i5-12450H |
-| **Memory** | 15.63 GB RAM |
+| **Bộ nhớ (RAM)** | 15.63 GB RAM |
 | **JDK / JVM** | Java(TM) SE Runtime Environment (build 22+36-2370), Java HotSpot(TM) 64-Bit Server VM (mixed mode, sharing) |
 
-### 2.2 JVM Warm-Up Rationale
+### 2.2 Lý do làm nóng JVM (JVM Warm-Up)
 
-Benchmarking on the Java Virtual Machine requires separating cold-start execution from steady-state performance:
-- **Tiered Compilation (Interpreted -> C1 -> C2 JIT):** HotSpot initially executes bytecode in the interpreter, then profiles hot methods for C1 (client) compilation, and finally applies aggressive optimizations (inlining, loop unrolling, bounds-check elimination) in the C2 (server) JIT compiler.
-- **Class Loading & GC Noise Reduction:** Performing 2–3 unmeasured warm-up runs per algorithm on smaller arrays ($n \in [1{,}000, 5{,}000]$) before timing ensures that sorting loops and `Metrics` instrumentation are JIT-compiled and initial heap allocations are settled, reducing variance in timed runs.
+Việc đo hiệu năng trên máy ảo Java (JVM) đòi hỏi tách biệt giai đoạn khởi động nguội (*cold-start*) khỏi hiệu năng ổn định (*steady-state*):
+- **Biên dịch phân tầng (Interpreted -> C1 -> C2 JIT):** Ban đầu HotSpot thực thi bytecode bằng trình thông dịch, sau đó thu thập hồ sơ các phương thức nóng để biên dịch C1 (client), và cuối cùng áp dụng tối ưu hóa chuyên sâu (nội tuyến hóa hàm, tháo cuộn vòng lặp, khử kiểm tra biên mảng) bằng trình biên dịch JIT C2 (server).
+- **Giảm nhiễu nạp lớp & thu gom rác (GC):** Thực hiện 2–3 lượt chạy làm nóng không bấm giờ cho mỗi thuật toán trên mảng nhỏ ($n \in [1{,}000, 5{,}000]$) trước khi đo chính thức giúp các vòng lặp sắp xếp và bộ đếm `Metrics` được biên dịch JIT hoàn chỉnh, giảm độ lệch chuẩn giữa các lượt đo.
 
-### 2.3 High-Resolution Timing & Averaging
+### 2.3 Đo thời gian độ phân giải cao & Lấy trung bình
 
-- **`System.nanoTime()` vs. `System.currentTimeMillis()`:** All timed runs use `System.nanoTime()`, which provides nanosecond-resolution monotonic elapsed time suitable for micro-benchmarking, avoiding the coarse granularity (typically 10–15 ms on Windows) and wall-clock NTP/DST drift of `System.currentTimeMillis()`.
-- **Multi-Run Averaging:** Each `(Algorithm, DataType, Size)` configuration is executed **5 times** in the measurement phase, and the arithmetic mean of elapsed time ($\text{ms} = \Delta t_{\text{ns}} / 10^6$), comparisons, and swaps is reported. To keep total benchmark runtime bounded, if a single run at $n = 100{,}000$ exceeds $15{,}000\text{ ms}$ (15 s), that configuration is capped after that run (observed for `BubbleSort` on `RANDOM` at $17{,}854.48\text{ ms}$ and `FEW_UNIQUE` at $19{,}466.17\text{ ms}$).
+- **`System.nanoTime()` so với `System.currentTimeMillis()`:** Mọi lượt đo đều sử dụng `System.nanoTime()`, cung cấp đồng hồ đơn điệu độ phân giải nano-giây phù hợp cho vi đo lường (*micro-benchmarking*), tránh độ phân giải thô (thường 10–15 ms trên Windows) và sai lệch đồng hồ hệ thống NTP/DST của `System.currentTimeMillis()`.
+- **Trung bình nhiều lượt chạy:** Mỗi cấu hình `(Algorithm, DataType, Size)` được thực thi **5 lần** trong pha đo đạc, lấy giá trị trung bình cộng của thời gian chạy ($\text{ms} = \Delta t_{\text{ns}} / 10^6$), số phép so sánh và số phép hoán vị/ghi. Để giữ tổng thời gian chạy hợp lý, nếu một lượt đơn ở $n = 100{,}000$ vượt quá $15{,}000\text{ ms}$ (15 giây), cấu hình đó được giới hạn dừng sau lượt chạy đó (ghi nhận ở `BubbleSort` trên `RANDOM` mức $17{,}854.48\text{ ms}$ và `FEW_UNIQUE` mức $19{,}466.17\text{ ms}$).
 
-### 2.4 Deterministic Seeding & Input Cloning Invariance
+### 2.4 Sinh dữ liệu tất định & Bảo toàn mảng đầu vào
 
-- **Deterministic Datasets:** `core.DataGenerator` uses `DEFAULT_SEED = 42L` (`new Random(42L)`) per `(DataType, Size)` across all five input distributions:
-  - `RANDOM`: Uniformly distributed non-negative integers in $[0, \max(1, n))$.
-  - `SORTED`: Strictly ascending sequence $0, 1, \dots, n - 1$.
-  - `NEARLY_SORTED`: Ascending sequence followed by $\text{round}(0.05 \cdot n)$ random **adjacent** swaps (for $n \ge 2$), introducing localized inversions.
-  - `REVERSED`: Strictly descending sequence $n - 1, n - 2, \dots, 0$.
-  - `FEW_UNIQUE`: High-duplication integers uniformly drawn from $[0, 10]$ inclusive.
-- **Array Cloning & Metrics Reset:** Before every individual run (both warm-up and timed), the input array is cloned (`arr.clone()`) and `Metrics.reset()` is called. This guarantees every run and every algorithm operates on an identical unsorted input without cross-run mutation or stale counters.
+- **Tập dữ liệu tất định:** `core.DataGenerator` sử dụng hạt giống cố định `DEFAULT_SEED = 42L` (`new Random(42L)`) cho từng cặp `(DataType, Size)` trên cả 5 phân phối đầu vào:
+  - `RANDOM`: Số nguyên không âm phân phối đều trong $[0, \max(1, n))$.
+  - `SORTED`: Dãy tăng nghiêm ngặt $0, 1, \dots, n - 1$.
+  - `NEARLY_SORTED`: Dãy tăng dần sau đó thực hiện $\text{round}(0.05 \cdot n)$ phép hoán vị **liền kề** ngẫu nhiên (với $n \ge 2$), tạo ra các cặp nghịch thế cục bộ.
+  - `REVERSED`: Dãy giảm nghiêm ngặt $n - 1, n - 2, \dots, 0$.
+  - `FEW_UNIQUE`: Số nguyên có độ trùng lặp cao lấy đều trong đoạn $[0, 10]$.
+- **Nhân bản mảng & Đặt lại `Metrics`:** Trước mỗi lượt chạy (cả làm nóng lẫn đo chính thức), mảng đầu vào được sao chép bằng `arr.clone()` và gọi `Metrics.reset()`. Điều này đảm bảo mọi lượt chạy và mọi thuật toán đều xử lý cùng một dữ liệu đầu vào nguyên bản, không bị biến đổi chéo hay cộng dồn bộ đếm cũ.
 
-### 2.5 Scale Policy (`TIMEOUT_SKIPPED`)
+### 2.5 Chính sách giới hạn quy mô (`TIMEOUT_SKIPPED`)
 
-Empirical measurements for $O(n^2)$ algorithms are collected across sizes `1,000`, `10,000`, `50,000`, and `100,000`. For large-scale inputs (`500,000` and `1,000,000`), quadratic algorithms require $\approx 25\times$ to $100\times$ more operations than at $n = 100{,}000$ (tens of minutes per configuration), so they are intentionally skipped and recorded as `TIMEOUT_SKIPPED`.
+Các phép đo thực nghiệm cho nhóm thuật toán $O(n^2)$ được thu thập tại các kích thước `1,000`, `10,000`, `50,000`, và `100,000`. Với các kích thước rất lớn (`500,000` và `1,000,000`), thuật toán bậc hai cần số phép toán gấp $\approx 25\times$ đến $100\times$ so với $n = 100{,}000$ (kéo dài hàng chục phút mỗi cấu hình), nên được chủ động bỏ qua trong `BenchmarkRunner` và ghi nhận là `TIMEOUT_SKIPPED`. *(Lưu ý: bản thân mã nguồn `QuadraticSorts` và `DataGenerator` vẫn hoạt động bình thường trên $n > 100{,}000$; riêng `ShellSort` được đo đầy đủ tới $n = 1{,}000{,}000$.)*
 
-### 2.6 CSV Output Schema
+### 2.6 Lược đồ xuất CSV
 
-All empirical results adhere to the standardized schema:
+Toàn bộ kết quả thực nghiệm tuân theo lược đồ chuẩn:
 ```text
 Algorithm,DataType,Size,Time_ms,Comparisons,Swaps
 ```
-When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`, `Comparisons`, and `Swaps` are recorded as `TIMEOUT_SKIPPED`.
+Khi một cấu hình $O(n^2)$ bị bỏ qua theo chính sách quy mô ($n > 100{,}000$), các cột `Time_ms`, `Comparisons`, và `Swaps` được ghi nhận là `TIMEOUT_SKIPPED`.
 
 ---
 
-## 3. Theoretical Complexity Analysis
+## 3. Phân tích độ phức tạp lý thuyết
 
-### 3.1 Complexity, Space, Stability & Adaptivity Summary
+### 3.1 Bảng tổng hợp Độ phức tạp, Bộ nhớ, Tính ổn định & Tính thích nghi
 
-| Algorithm | Best Comparisons | Average Comparisons | Worst Comparisons | Best Swaps / Writes | Average Swaps / Writes | Worst Swaps / Writes | Space | Stable | Adaptive |
+| Thuật toán | So sánh Tốt nhất | So sánh Trung bình | So sánh Xấu nhất | Hoán vị / Ghi Tốt nhất | Hoán vị / Ghi Trung bình | Hoán vị / Ghi Xấu nhất | Bộ nhớ phụ | Ổn định (Stable) | Thích nghi (Adaptive) |
 |---|---|---|---|---|---|---|---|---|---|
-| **BubbleSort** (early-exit) | $\Theta(n)$ ($n - 1$) | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $O(1)$ | Yes | Yes |
-| **SelectionSort** | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $O(n)$ ($\le n - 1$) | $O(n)$ ($\le n - 1$) | $O(1)$ | No | No |
-| **InsertionSort** (shift-based) | $\Theta(n)$ ($n - 1$) | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2} + n - 1$) | $O(1)$ | Yes | Yes |
-| **ShellSort** (Knuth gaps) | $O(n \log_3 n)$ | $\approx O(n^{1.25})\text{--}O(n^{1.5})$ | $O(n^{3/2})$ | $0$ | $\approx O(n^{1.25})\text{--}O(n^{1.5})$ | $O(n^{3/2})$ | $O(1)$ | No | Yes |
+| **BubbleSort** (dừng sớm) | $\Theta(n)$ ($n - 1$) | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $O(1)$ | Có | Có |
+| **SelectionSort** | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $O(n)$ ($\le n - 1$) | $O(n)$ ($\le n - 1$) | $O(1)$ | Không | Không |
+| **InsertionSort** (dịch chuyển) | $\Theta(n)$ ($n - 1$) | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2}$) | $0$ | $\Theta(n^2)$ | $\Theta(n^2)$ ($\frac{n(n-1)}{2} + n - 1$) | $O(1)$ | Có | Có |
+| **ShellSort** (bước nhảy Knuth) | $O(n \log_3 n)$ | $\approx O(n^{1.25})\text{--}O(n^{1.5})$ | $O(n^{3/2})$ | $0$ | $\approx O(n^{1.25})\text{--}O(n^{1.5})$ | $O(n^{3/2})$ | $O(1)$ | Không | Có |
 
-### 3.2 Structural Notes on Instrumented Implementations
+### 3.2 Ghi chú cấu trúc cài đặt và đo đếm phép toán
 
 1. **BubbleSort (`algorithms.QuadraticSorts.BubbleSort`):**
-   - Uses strict `arr[j] > arr[j + 1]` comparison (preserving stability) and an early-exit `swapped` flag per outer pass.
-   - On `SORTED`, a single pass performs $n - 1$ comparisons and $0$ swaps, exiting in $O(n)$.
-   - On `REVERSED` or `NEARLY_SORTED` with small elements near the end ("turtles"), elements move at most one position per pass, incurring heavy comparison and swap counts.
+   - Dùng phép so sánh nghiêm ngặt `arr[j] > arr[j + 1]` (giữ tính ổn định) và cờ dừng sớm `swapped` cho mỗi lượt duyệt ngoài.
+   - Trên `SORTED`, chỉ một lượt duyệt thực hiện $n - 1$ phép so sánh và $0$ hoán vị rồi dừng ở $O(n)$.
+   - Trên `REVERSED` hoặc `NEARLY_SORTED` khi có phần tử nhỏ nằm gần cuối dãy ("con rùa" — *turtles*), phần tử chỉ dịch chuyển tối đa 1 vị trí mỗi lượt, làm tăng mạnh số lượt duyệt và hoán vị.
 2. **SelectionSort (`algorithms.QuadraticSorts.SelectionSort`):**
-   - Scans the entire unsorted suffix on every pass regardless of input order, performing $\frac{n(n-1)}{2}$ comparisons in all cases (input-insensitive comparisons).
-   - Performs at most one swap per outer iteration when `minIdx != i` ($O(n)$ swaps total). Non-adjacent swaps break stability.
+   - Luôn quét toàn bộ phần hậu tố chưa sắp xếp ở mỗi lượt bất kể thứ tự đầu vào, thực hiện đúng $\frac{n(n-1)}{2}$ phép so sánh trong mọi trường hợp (không nhạy cảm với thứ tự đầu vào về số lần so sánh).
+   - Thực hiện tối đa 1 lần hoán vị ở mỗi vòng lặp ngoài khi `minIdx != i` (tổng số hoán vị $O(n)$). Hoán vị không liền kề làm mất tính ổn định.
 3. **InsertionSort (`algorithms.QuadraticSorts.InsertionSort`):**
-   - Shift-based inner loop instruments `m.comparisons++` before `if (arr[j] > key)` so terminating comparisons are counted accurately ($n - 1$ comparisons, $0$ writes on `SORTED`).
-   - Each element shift (`arr[j + 1] = arr[j]`) and non-trivial final key placement (`j + 1 != i`) increments `m.swaps`. On `NEARLY_SORTED`, localized inversions keep the inner loop short, yielding near-$O(n)$ behavior.
+   - Vòng lặp trong theo kiểu dịch chuyển tăng `m.comparisons++` ngay trước `if (arr[j] > key)` để đếm chính xác cả phép so sánh kết thúc vòng lặp ($n - 1$ so sánh, $0$ lần ghi trên `SORTED`).
+   - Mỗi lần dịch phần tử (`arr[j + 1] = arr[j]`) và mỗi lần chèn khóa cuối cùng khi `j + 1 != i` đều tăng `m.swaps`. Trên `NEARLY_SORTED`, các nghịch thế cục bộ giữ vòng lặp trong rất ngắn, giúp thuật toán đạt hiệu năng tiệm cận $O(n)$.
 4. **ShellSort (`algorithms.QuadraticSorts.ShellSort`):**
-   - Implements Knuth's gap sequence $h_k = \frac{3^k - 1}{2}$ (`h = 3*h + 1`, starting from the largest $h < n / 3$ and stepping down via `h /= 3` to $h = 1$).
-   - Each $h$-pass executes the same shift-based insertion loop and `m.comparisons++` / `m.swaps++` instrumentation as `InsertionSort`, allowing direct operation-count comparison. Long-distance swaps break stability, while pre-sorting across large gaps eliminates distant inversions before the final $h = 1$ pass.
+   - Cài đặt chuỗi bước nhảy Knuth $h_k = \frac{3^k - 1}{2}$ (`h = 3*h + 1`, bắt đầu từ $h < n / 3$ lớn nhất và giảm dần bằng `h /= 3` về $h = 1$).
+   - Mỗi lượt $h$-sort thực thi vòng lặp chèn dịch chuyển và cơ chế đếm `m.comparisons++` / `m.swaps++` đồng nhất với `InsertionSort`, giúp đối chiếu trực tiếp số phép toán. Các phép dịch chuyển tầm xa phá vỡ tính ổn định nhưng triệt tiêu nhanh các nghịch thế ở khoảng cách lớn trước lượt cuối $h = 1$.
 
 ---
 
-## 4. Empirical Results
+## 4. Kết quả thực nghiệm
 
-### 4.1 Summary Tables by Algorithm
+### 4.1 Bảng tổng hợp theo từng thuật toán
 
 #### BubbleSort (`algorithms.QuadraticSorts.BubbleSort`)
 
-| DataType | Size | Time (ms) | Comparisons | Swaps |
+| Phân phối (`DataType`) | Kích thước (`Size`) | Thời gian (ms) | Số so sánh (`Comparisons`) | Số hoán vị (`Swaps`) |
 |---|---:|---:|---:|---:|
 | `RANDOM` | 1,000 | 1.093 | 499,004 | 250,141 |
 | `RANDOM` | 10,000 | 117.328 | 49,988,097 | 24,962,170 |
@@ -120,9 +120,9 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 | `FEW_UNIQUE` | 1,000,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 
-#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, Knuth Gaps)
+#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, bước nhảy Knuth)
 
-| DataType | Size | Time (ms) | Comparisons | Swaps |
+| Phân phối (`DataType`) | Kích thước (`Size`) | Thời gian (ms) | Số so sánh (`Comparisons`) | Số lần ghi / dịch (`Swaps`) |
 |---|---:|---:|---:|---:|
 | `RANDOM` | 1,000 | 0.065 | 14,285 | 12,943 |
 | `RANDOM` | 10,000 | 0.838 | 228,012 | 206,438 |
@@ -155,11 +155,11 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | 17.469 | 7,520,394 | 3,231,281 |
 | `FEW_UNIQUE` | 1,000,000 | 36.022 | 15,648,411 | 6,292,263 |
 
-*\* Capped at 1 run due to exceeding the 15,000 ms single-run threshold.*
+*\* Giới hạn 1 lượt chạy do vượt ngưỡng $15{,}000\text{ ms}$ cho một lượt đơn.*
 
 #### SelectionSort (`algorithms.QuadraticSorts.SelectionSort`)
 
-| DataType | Size | Time (ms) | Comparisons | Swaps |
+| Phân phối (`DataType`) | Kích thước (`Size`) | Thời gian (ms) | Số so sánh (`Comparisons`) | Số hoán vị (`Swaps`) |
 |---|---:|---:|---:|---:|
 | `RANDOM` | 1,000 | 0.506 | 499,500 | 994 |
 | `RANDOM` | 10,000 | 52.000 | 49,995,000 | 9,988 |
@@ -192,9 +192,9 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 | `FEW_UNIQUE` | 1,000,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 
-#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, Knuth Gaps)
+#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, bước nhảy Knuth)
 
-| DataType | Size | Time (ms) | Comparisons | Swaps |
+| Phân phối (`DataType`) | Kích thước (`Size`) | Thời gian (ms) | Số so sánh (`Comparisons`) | Số lần ghi / dịch (`Swaps`) |
 |---|---:|---:|---:|---:|
 | `RANDOM` | 1,000 | 0.065 | 14,285 | 12,943 |
 | `RANDOM` | 10,000 | 0.838 | 228,012 | 206,438 |
@@ -229,7 +229,7 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 
 #### InsertionSort (`algorithms.QuadraticSorts.InsertionSort`)
 
-| DataType | Size | Time (ms) | Comparisons | Swaps |
+| Phân phối (`DataType`) | Kích thước (`Size`) | Thời gian (ms) | Số so sánh (`Comparisons`) | Số lần ghi / dịch (`Swaps`) |
 |---|---:|---:|---:|---:|
 | `RANDOM` | 1,000 | 0.182 | 251,134 | 251,131 |
 | `RANDOM` | 10,000 | 19.338 | 24,972,159 | 24,972,162 |
@@ -262,9 +262,9 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 | `FEW_UNIQUE` | 1,000,000 | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` | `TIMEOUT_SKIPPED` |
 
-#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, Knuth Gaps)
+#### ShellSort (`algorithms.QuadraticSorts.ShellSort`, bước nhảy Knuth)
 
-| DataType | Size | Time (ms) | Comparisons | Swaps |
+| Phân phối (`DataType`) | Kích thước (`Size`) | Thời gian (ms) | Số so sánh (`Comparisons`) | Số lần ghi / dịch (`Swaps`) |
 |---|---:|---:|---:|---:|
 | `RANDOM` | 1,000 | 0.065 | 14,285 | 12,943 |
 | `RANDOM` | 10,000 | 0.838 | 228,012 | 206,438 |
@@ -297,7 +297,7 @@ When an $O(n^2)$ run is skipped due to scale policy ($n > 100{,}000$), `Time_ms`
 | `FEW_UNIQUE` | 500,000 | 17.469 | 7,520,394 | 3,231,281 |
 | `FEW_UNIQUE` | 1,000,000 | 36.022 | 15,648,411 | 6,292,263 |
 
-### 4.2 Raw CSV Summary Output
+### 4.2 Dữ liệu CSV tổng hợp thô
 
 ```csv
 Algorithm,DataType,Size,Time_ms,Comparisons,Swaps
@@ -425,45 +425,45 @@ ShellSort,FEW_UNIQUE,1000000,36.022,15648411,6292263
 
 ---
 
-## 5. Theoretical vs. Empirical Sensitivity Analysis
+## 5. Phân tích độ nhạy lý thuyết so với thực nghiệm
 
-### 5.1 Insertion Sort: True Adaptivity on `SORTED` and `NEARLY_SORTED`
-- **`SORTED` ($O(n)$):** Matches theory exactly—at $n = 100{,}000$, `InsertionSort` performs $n - 1 = 99{,}999$ comparisons and $0$ writes in $0.200\text{ ms}$.
-- **`NEARLY_SORTED` (near-$O(n)$):** Because `DataGenerator` applies $\text{round}(0.05n)$ random **adjacent** swaps, inversions remain strictly localized. At $n = 100{,}000$, `InsertionSort` performs only $104{,}757$ comparisons ($\approx 1.05n$) and $9{,}395$ swaps/writes in $0.246\text{ ms}$—over $7{,}700\times$ faster than its `RANDOM` runtime ($1{,}904.171\text{ ms}$).
-- **`REVERSED` ($\Theta(n^2)$):** Every element shifts to index $0$, yielding $\frac{n(n-1)}{2} = 4{,}999{,}950{,}000$ comparisons and $5{,}000{,}049{,}999$ writes at $n = 100{,}000$ ($3{,}761.751\text{ ms}$), still nearly $2\times$ faster than `BubbleSort` ($7{,}134.522\text{ ms}$) because shifts perform one array write per step instead of a 3-write swap.
+### 5.1 Insertion Sort: Tính thích nghi thực thụ trên `SORTED` và `NEARLY_SORTED`
+- **`SORTED` ($O(n)$):** Khớp hoàn toàn với lý thuyết—tại $n = 100{,}000$, `InsertionSort` chỉ thực hiện $n - 1 = 99{,}999$ phép so sánh và $0$ lần ghi trong $0.200\text{ ms}$.
+- **`NEARLY_SORTED` (tiệm cận $O(n)$):** Do `DataGenerator` thực hiện $\text{round}(0.05n)$ phép hoán vị **liền kề** ngẫu nhiên, các nghịch thế được giữ ở phạm vi cục bộ. Tại $n = 100{,}000$, `InsertionSort` chỉ cần $104{,}757$ phép so sánh ($\approx 1.05n$) và $9{,}395$ lần ghi/dịch trong $0.246\text{ ms}$—nhanh hơn **$7{,}700\times$** so với trên `RANDOM` ($1{,}904.171\text{ ms}$).
+- **`REVERSED` ($\Theta(n^2)$):** Mọi phần tử đều phải dịch về đầu mảng, tạo ra $\frac{n(n-1)}{2} = 4{,}999{,}950{,}000$ phép so sánh và $5{,}000{,}049{,}999$ lần ghi ở $n = 100{,}000$ ($3{,}761.751\text{ ms}$), nhưng vẫn nhanh hơn gần $2\times$ so với `BubbleSort` ($7{,}134.522\text{ ms}$) vì phép dịch chỉ ghi mảng 1 lần mỗi bước thay vì 3 lần ghi như một phép hoán vị đầy đủ.
 
-### 5.2 Bubble Sort: Early-Exit Benefit vs. Swap Overhead & "Turtle" Elements
-- **`SORTED` ($O(n)$):** The `swapped` flag terminates after a single pass ($99{,}999$ comparisons, $0$ swaps, $0.042\text{ ms}$ at $n = 100{,}000$).
-- **`NEARLY_SORTED`:** Because adjacent swaps displace elements by at most a few positions, only 4 passes are needed at $n = 100{,}000$ ($399{,}990$ comparisons, $4{,}758$ swaps, $0.193\text{ ms}$). However, unlike `InsertionSort`, any single displaced small element ("turtle") further from the front forces an extra full $O(n)$ pass.
-- **`RANDOM` and `REVERSED` ($\Theta(n^2)$):** On `RANDOM` ($n = 100{,}000$), `BubbleSort` executes $4.9998 \times 10^9$ comparisons and $2.5049 \times 10^9$ full 3-write swaps, taking $17{,}854.479\text{ ms}$—over $9.3\times$ slower than `InsertionSort` ($1{,}904.171\text{ ms}$). Note that `RANDOM` is slower than `REVERSED` ($7{,}134.522\text{ ms}$) despite half as many swaps because unpredictable branch outcomes in `arr[j] > arr[j + 1]` cause heavy CPU branch-misprediction penalties on modern pipelines, whereas `REVERSED` is 100% branch-predictable.
+### 5.2 Bubble Sort: Lợi ích dừng sớm so với chi phí hoán vị & phần tử "Rùa" (*Turtles*)
+- **`SORTED` ($O(n)$):** Cờ `swapped` giúp kết thúc ngay sau 1 lượt duyệt ($99{,}999$ so sánh, $0$ hoán vị, $0.042\text{ ms}$ tại $n = 100{,}000$).
+- **`NEARLY_SORTED`:** Vì các hoán vị liền kề chỉ làm lệch vị trí một khoảng nhỏ, chỉ cần 4 lượt duyệt ở $n = 100{,}000$ ($399{,}990$ so sánh, $4{,}758$ hoán vị, $0.193\text{ ms}$). Tuy nhiên, khác với `InsertionSort`, chỉ cần một phần tử nhỏ nằm lệch xa về cuối dãy (*turtle*) cũng buộc `BubbleSort` phải chạy thêm một lượt quét $O(n)$ đầy đủ.
+- **`RANDOM` và `REVERSED` ($\Theta(n^2)$):** Trên `RANDOM` ($n = 100{,}000$), `BubbleSort` thực hiện $4.9998 \times 10^9$ phép so sánh và $2.5049 \times 10^9$ phép hoán vị 3 lần ghi, mất $17{,}854.479\text{ ms}$—chậm hơn $9.3\times$ so với `InsertionSort` ($1{,}904.171\text{ ms}$). Đáng chú ý, `RANDOM` chậm hơn `REVERSED` ($7{,}134.522\text{ ms}$) dù số hoán vị chỉ bằng một nửa, nguyên nhân là nhánh `arr[j] > arr[j + 1]` có xác suất rẽ nhánh ngẫu nhiên gây phạt dự đoán sai nhánh (*branch misprediction*) nặng trên đường ống CPU hiện đại, trong khi `REVERSED` có nhánh dự đoán đúng 100%.
 
-### 5.3 Selection Sort: Input-Insensitive Comparisons with Minimal $O(n)$ Swaps
-- **Comparison Insensitivity ($\Theta(n^2)$):** `SelectionSort` performs $\frac{n(n-1)}{2}$ comparisons regardless of input order ($499{,}500$ at $n = 1{,}000$; $4{,}999{,}950{,}000$ at $n = 100{,}000$ for **all five** `DataType`s). On `SORTED` ($n = 100{,}000$), it takes $5{,}356.417\text{ ms}$—over $26{,}000\times$ slower than `InsertionSort` ($0.200\text{ ms}$).
-- **Minimal Swaps ($O(n)$):** Swaps never exceed $n - 1$ ($0$ on `SORTED`, $4{,}752$ on `NEARLY_SORTED`, $50{,}000$ on `REVERSED`, $99{,}983$ on `RANDOM` at $n = 100{,}000$). Consequently, `SelectionSort` is outperformed by `InsertionSort` on in-memory `int[]` arrays, but remains relevant when element writes/swaps are orders of magnitude more expensive than key comparisons.
+### 5.3 Selection Sort: So sánh không phụ thuộc đầu vào & Hoán vị tối thiểu $O(n)$
+- **Không nhạy cảm về số so sánh ($\Theta(n^2)$):** `SelectionSort` luôn thực hiện $\frac{n(n-1)}{2}$ phép so sánh bất kể thứ tự đầu vào ($499{,}500$ tại $n = 1{,}000$; $4{,}999{,}950{,}000$ tại $n = 100{,}000$ cho **cả 5** `DataType`). Trên `SORTED` ($n = 100{,}000$), thuật toán mất $5{,}356.417\text{ ms}$—chậm hơn **$26{,}000\times$** so với `InsertionSort` ($0.200\text{ ms}$).
+- **Hoán vị tối thiểu ($O(n)$):** Số hoán vị không bao giờ vượt quá $n - 1$ ($0$ trên `SORTED`, $4{,}752$ trên `NEARLY_SORTED`, $50{,}000$ trên `REVERSED`, $99{,}983$ trên `RANDOM` tại $n = 100{,}000$). Do đó, `SelectionSort` thua kém `InsertionSort` trên mảng `int[]` trong RAM, nhưng vẫn có giá trị khi chi phí ghi/hoán vị đắt hơn rất nhiều lần so với phép so sánh khóa.
 
-### 5.4 `FEW_UNIQUE` (`[0, 10]`) Duplicate Effects & Empirical Scaling Verification
-- **Duplicate Effects (`FEW_UNIQUE`):** With values uniformly drawn from 11 buckets ($[0, 10]$), roughly $\frac{1}{11} \approx 9.1\%$ of pairs are equal and require no swap. At $n = 100{,}000$:
-  - `InsertionSort` comparisons and swaps drop by $\approx 9.2\%$ compared to `RANDOM` ($2.505 \times 10^9 \to 2.275 \times 10^9$), reducing runtime from $1{,}904.171\text{ ms}$ to $1{,}440.790\text{ ms}$.
-  - `SelectionSort` swaps drop from $99{,}983$ (`RANDOM`) to $90{,}983$ ($\approx 9.0\%$ reduction), while comparisons stay fixed at $4{,}999{,}950{,}000$.
-  - `BubbleSort` swaps drop by $\approx 9.2\%$ ($2.505 \times 10^9 \to 2.275 \times 10^9$), yet runtime increases slightly ($17{,}854.479\text{ ms} \to 19{,}466.173\text{ ms}$) due to frequent branch-misprediction stalls on equal/unequal adjacent pairs.
-- **Empirical Quadratic vs. Linear Scaling ($T(10n) / T(n)$):**
-  - **Quadratic ($\approx 100\times$ per $10\times$ input growth):**
-    - `SelectionSort` `RANDOM`: $0.506 \to 52.000\text{ ms}$ ($102.8\times$) and $52.000 \to 5{,}109.465\text{ ms}$ ($98.3\times$).
-    - `InsertionSort` `REVERSED`: $0.373 \to 35.960\text{ ms}$ ($96.4\times$) and $35.960 \to 3{,}761.751\text{ ms}$ ($104.6\times$).
-    - `BubbleSort` `REVERSED`: $0.726 \to 70.589\text{ ms}$ ($97.2\times$) and $70.589 \to 7{,}134.522\text{ ms}$ ($101.1\times$).
-  - **Linear ($\approx 10\times$ per $10\times$ input growth):**
-    - `InsertionSort` `SORTED`: $0.002 \to 0.022\text{ ms}$ ($\approx 11.0\times$) and $0.022 \to 0.200\text{ ms}$ ($9.1\times$).
-    - `InsertionSort` `NEARLY_SORTED`: $0.002 \to 0.024\text{ ms}$ ($\approx 12.0\times$) and $0.024 \to 0.246\text{ ms}$ ($10.3\times$).
-    - `BubbleSort` `NEARLY_SORTED`: $0.002 \to 0.021\text{ ms}$ ($\approx 10.5\times$) and $0.021 \to 0.193\text{ ms}$ ($9.2\times$).
+### 5.4 Ảnh hưởng trùng lặp `FEW_UNIQUE` (`[0, 10]`) & Kiểm chứng tỷ lệ tăng trưởng thực nghiệm
+- **Ảnh hưởng giá trị trùng lặp (`FEW_UNIQUE`):** Với các giá trị phân bố đều trong 11 nhóm ($[0, 10]$), khoảng $\frac{1}{11} \approx 9.1\%$ cặp phần tử bằng nhau không cần hoán vị. Tại $n = 100{,}000$:
+  - `InsertionSort` giảm $\approx 9.2\%$ số so sánh và dịch chuyển so với `RANDOM` ($2.505 \times 10^9 \to 2.275 \times 10^9$), giúp thời gian giảm từ $1{,}904.171\text{ ms}$ xuống $1{,}440.790\text{ ms}$.
+  - `SelectionSort` giảm số hoán vị từ $99{,}983$ (`RANDOM`) xuống $90{,}983$ ($\approx 9.0\%$), trong khi số so sánh giữ nguyên $4{,}999{,}950{,}000$.
+  - `BubbleSort` giảm $\approx 9.2\%$ số hoán vị ($2.505 \times 10^9 \to 2.275 \times 10^9$), nhưng thời gian tăng nhẹ ($17{,}854.479\text{ ms} \to 19{,}466.173\text{ ms}$) do xung đột dự đoán nhánh trên các cặp bằng/khác xen kẽ.
+- **Kiểm chứng tỷ lệ tăng trưởng bậc hai so với tuyến tính ($T(10n) / T(n)$):**
+  - **Bậc hai ($\approx 100\times$ khi kích thước tăng $10\times$):**
+    - `SelectionSort` `RANDOM`: $0.506 \to 52.000\text{ ms}$ ($102.8\times$) và $52.000 \to 5{,}109.465\text{ ms}$ ($98.3\times$).
+    - `InsertionSort` `REVERSED`: $0.373 \to 35.960\text{ ms}$ ($96.4\times$) và $35.960 \to 3{,}761.751\text{ ms}$ ($104.6\times$).
+    - `BubbleSort` `REVERSED`: $0.726 \to 70.589\text{ ms}$ ($97.2\times$) và $70.589 \to 7{,}134.522\text{ ms}$ ($101.1\times$).
+  - **Tuyến tính ($\approx 10\times$ khi kích thước tăng $10\times$):**
+    - `InsertionSort` `SORTED`: $0.002 \to 0.022\text{ ms}$ ($\approx 11.0\times$) và $0.022 \to 0.200\text{ ms}$ ($9.1\times$).
+    - `InsertionSort` `NEARLY_SORTED`: $0.002 \to 0.024\text{ ms}$ ($\approx 12.0\times$) và $0.024 \to 0.246\text{ ms}$ ($10.3\times$).
+    - `BubbleSort` `NEARLY_SORTED`: $0.002 \to 0.021\text{ ms}$ ($\approx 10.5\times$) và $0.021 \to 0.193\text{ ms}$ ($9.2\times$).
 
-### 5.5 InsertionSort vs. ShellSort: Breaking the $O(n^2)$ Barrier
+### 5.5 InsertionSort so với ShellSort: Phá vỡ rào cản $O(n^2)$
 
-While `InsertionSort` is bounded by $\Theta(n^2)$ on disordered inputs—because each adjacent shift eliminates at most **one inversion**—`ShellSort` uses Knuth's gap sequence ($h = 3h + 1$, starting at the largest $h < n/3$) to $h$-sort subarrays across wide strides before narrowing to $h = 1$.
+Trong khi `InsertionSort` bị chặn bởi $\Theta(n^2)$ trên dữ liệu xáo trộn—vì mỗi phép dịch liền kề chỉ khử tối đa **một nghịch thế**—`ShellSort` sử dụng chuỗi bước nhảy Knuth ($h = 3h + 1$, bắt đầu từ $h < n/3$ lớn nhất) để sắp xếp sơ bộ các mảng con theo bước nhảy lớn trước khi thu hẹp về $h = 1$.
 
-1. **Eliminating Distant Inversions:** On an array of size $n = 100{,}000$, `ShellSort` executes 10 gap passes ($h = 29524, 9841, 3280, 1093, 364, 121, 40, 13, 4, 1$). Early large-$h$ passes jump elements across thousands of indices in $O(1)$ shifts, rapidly collapsing the total inversion count so that the final $h = 1$ pass receives a nearly-sorted array.
-2. **Head-to-Head Empirical Comparison ($n = 100{,}000$, JDK 22):**
+1. **Triệt tiêu nghịch thế tầm xa:** Trên mảng $n = 100{,}000$, `ShellSort` thực hiện 10 lượt bước nhảy ($h = 29524, 9841, 3280, 1093, 364, 121, 40, 13, 4, 1$). Các lượt $h$ lớn ban đầu đưa phần tử vượt hàng nghìn vị trí chỉ với $O(1)$ phép dịch, làm sụp đổ nhanh tổng số nghịch thế để lượt cuối $h = 1$ chỉ xử lý một mảng gần như đã có thứ tự.
+2. **Đối chiếu thực nghiệm trực tiếp ($n = 100{,}000$, JDK 22):**
 
-| DataType | InsertionSort Time (ms) | ShellSort Time (ms) | Speedup | InsertionSort Comparisons | ShellSort Comparisons |
+| Phân phối (`DataType`) | Thời gian InsertionSort (ms) | Thời gian ShellSort (ms) | Tăng tốc (`Speedup`) | So sánh InsertionSort | So sánh ShellSort |
 |---|---:|---:|---:|---:|---:|
 | `RANDOM` | 1,904.171 | 13.145 | **144.9$\times$** | 2,505,047,677 | 3,847,603 |
 | `REVERSED` | 3,761.751 | 1.598 | **2,354.0$\times$** | 4,999,950,000 | 1,504,850 |
@@ -471,8 +471,8 @@ While `InsertionSort` is bounded by $\Theta(n^2)$ on disordered inputs—because
 | `SORTED` | 0.200 | 1.133 | 0.18$\times$ | 99,999 | 955,719 |
 | `NEARLY_SORTED` | 0.246 | 0.838 | 0.29$\times$ | 104,757 | 960,477 |
 
-3. **Breaking $O(n^2)$ Scaling & Large-$n$ Viability:**
-   - **Sub-quadratic growth:** On `RANDOM`, `ShellSort` comparisons grow by $16.87\times$ from $n = 10{,}000$ to $100{,}000$ ($\log_{10} \approx 1.23$) and $17.42\times$ from $100{,}000$ to $1{,}000{,}000$ ($\log_{10} \approx 1.24$), with runtime scaling $15.69\times$ ($0.838 \to 13.145\text{ ms}$) and $11.06\times$ ($13.145 \to 145.318\text{ ms}$)—empirically confirming $O(n^{1.23})\text{--}O(n^{1.25})$ behavior well below $O(n^2)$ ($\approx 100\times$ per $10\times$ growth).
-   - **Scale boundary:** `InsertionSort` is `TIMEOUT_SKIPPED` beyond $n = 100{,}000$, whereas `ShellSort` completes $n = 1{,}000{,}000$ `RANDOM` in **$145.318\text{ ms}$** and `REVERSED` in **$18.417\text{ ms}$**.
-   - **Pre-sorted trade-off:** On `SORTED` and `NEARLY_SORTED`, `InsertionSort` wins ($0.200\text{ ms}$ vs. $1.133\text{ ms}$ at $n = 100{,}000$) because it executes a single $O(n)$ pass ($n - 1$ comparisons), whereas `ShellSort` incurs $\sum_{k}(n - h_k) = O(n \log_3 n)$ pass overhead across all gap levels ($955{,}719$ comparisons, $0$ swaps).
+3. **Phá vỡ tăng trưởng $O(n^2)$ & Khả năng mở rộng với $n$ lớn:**
+   - **Tăng trưởng dưới bậc hai:** Trên `RANDOM`, số phép so sánh của `ShellSort` tăng $16.87\times$ từ $n = 10{,}000$ lên $100{,}000$ ($\log_{10} \approx 1.23$) và $17.42\times$ từ $100{,}000$ lên $1{,}000{,}000$ ($\log_{10} \approx 1.24$), với thời gian tăng $15.69\times$ ($0.838 \to 13.145\text{ ms}$) và $11.06\times$ ($13.145 \to 145.318\text{ ms}$)—khẳng định thực nghiệm độ phức tạp $\approx O(n^{1.23})\text{--}O(n^{1.25})$, thấp hơn rất nhiều so với $O(n^2)$ ($\approx 100\times$ mỗi khi tăng $10\times$ kích thước).
+   - **Ngưỡng quy mô:** `InsertionSort` bị bỏ qua (`TIMEOUT_SKIPPED`) khi $n > 100{,}000$, trong khi `ShellSort` hoàn thành $n = 1{,}000{,}000$ `RANDOM` trong **$145.318\text{ ms}$** và `REVERSED` trong **$18.417\text{ ms}$**.
+   - **Đánh đổi trên dữ liệu đã/gần có thứ tự:** Trên `SORTED` và `NEARLY_SORTED`, `InsertionSort` nhanh hơn ($0.200\text{ ms}$ so với $1.133\text{ ms}$ tại $n = 100{,}000$) vì chỉ chạy một lượt $O(n)$ ($n - 1$ so sánh), trong khi `ShellSort` phải trả chi phí duyệt qua toàn bộ các mức bước nhảy $\sum_{k}(n - h_k) = O(n \log_3 n)$ ($955{,}719$ so sánh, $0$ hoán vị).
 

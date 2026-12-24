@@ -1,4 +1,4 @@
-# Part 4: Object Sorting, Stability Verification & Conclusion
+# Phần 4: Sắp xếp đối tượng, Kiểm chứng tính ổn định & Kết luận
 
 ## 1. Kiểu nguyên thủy (`int[]`) vs. Đối tượng nặng (`Student[]`)
 - **Mảng `int[]`:** Phần tử nằm liên tiếp trong bộ nhớ, tận dụng tốt L1/L2 cache và giảm chi phí truy xuất.
