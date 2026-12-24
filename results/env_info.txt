@@ -1,4 +1,8 @@
-OS: Windows 11 10.0
-Arch: amd64
-Available CPUs: 12
-Java Version: 22+36-2370
+date=2026-12-23T13:53:11Z
+commit=b9510fab1a6e3c52200f2578a7091d2ccd0bdddc
+branch=integration/merge-4-modules
+os=macOS 15.0.1 (arm64)
+openjdk version "25.0.1" 2025-10-21
+OpenJDK Runtime Environment (build 25.0.1+8-27)
+OpenJDK 64-Bit Server VM (build 25.0.1+8-27, mixed mode, sharing)
+Python 3.13.0

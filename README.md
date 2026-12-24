@@ -19,13 +19,17 @@ Dự án xây dựng bộ khung thực nghiệm bằng **Java** và **Python** �
 
 ---
 
-## 2. Cấu trúc thư mục dự án (24 tệp)
+## 2. Cấu trúc thư mục dự án (28 tệp)
 
 ```text
 Dasa_g3/
 ├── .gitignore
 ├── README.md
 ├── reports/
+│   ├── dasa230179_nhom03_de04_bao_cao.docx
+│   ├── dasa230179_nhom03_de04_bao_cao.pdf
+│   ├── dasa230179_nhom03_de04_slide.pdf
+│   ├── dasa230179_nhom03_de04_slide.pptx
 │   ├── part1_methodology_quadratic.md
 │   ├── part2_loglinear_cache.md
 │   ├── part3_linear_hybrid.md
@@ -101,6 +105,16 @@ python scripts/plot_results.py
 ## 5. Tổng hợp sản phẩm bàn giao (`reports/` & `results/`)
 
 ### Thư mục `reports/`
+
+| Tài liệu của Nhóm 03 | Bản chỉnh sửa | Bản xem nhanh |
+| --- | --- | --- |
+| Báo cáo đề tài 04 | [Word](reports/dasa230179_nhom03_de04_bao_cao.docx) | [PDF, 14 trang](reports/dasa230179_nhom03_de04_bao_cao.pdf) |
+| Bài thuyết trình | [PowerPoint](reports/dasa230179_nhom03_de04_slide.pptx) | [PDF, 12 slide](reports/dasa230179_nhom03_de04_slide.pdf) |
+
+Báo cáo và slide dùng [số liệu thực nghiệm](results/benchmark_data.csv) và [thông tin môi trường tại phiên bản b9510fa](https://github.com/Moseyuh333/Dasa_g3/blob/b9510fab1a6e3c52200f2578a7091d2ccd0bdddc/results/env_info.txt).
+
+**Các phần phân tích theo module**
+
 - `part1_methodology_quadratic.md`: Phương pháp luận thực nghiệm và phân tích nhóm thuật toán bậc hai (`QuadraticSorts`).
 - `part2_loglinear_cache.md`: Phân tích nhóm $O(n \log n)$, chiến lược chọn pivot, hành vi cache và bộ nhớ (kèm phụ lục số liệu `results_m2.csv`).
 - `part3_linear_hybrid.md`: Phân tích nhóm sắp xếp tuyến tính (`CountingSort`, `RadixSortLSD`) và thuật toán lai ghép `HybridQuick_K` (kèm phụ lục số liệu `results_m3.csv`).
