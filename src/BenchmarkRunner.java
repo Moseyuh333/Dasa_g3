@@ -27,6 +27,7 @@ public class BenchmarkRunner {
         int maxSize = Integer.MAX_VALUE;
         int measuredRuns = MEASURED_RUNS;
         int warmupRuns = WARMUP_RUNS;
+        boolean skipQuadratic = true;
 
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -56,6 +57,9 @@ public class BenchmarkRunner {
                     if (warmupRuns < 0) {
                         throw new IllegalArgumentException("--warmup must be >= 0");
                     }
+                    break;
+                case "--no-skip":
+                    skipQuadratic = false;
                     break;
                 default:
                     throw new IllegalArgumentException("Unknown argument: " + args[i]);
@@ -90,7 +94,7 @@ public class BenchmarkRunner {
                     for (SortingAlgorithm algo : algorithms) {
                         String algoName = algo.getName();
 
-                        if (shouldSkipQuadratic(algo, algoName) && size > QUADRATIC_SIZE_LIMIT) {
+                        if (skipQuadratic && shouldSkipQuadratic(algo, algoName, type) && size > QUADRATIC_SIZE_LIMIT) {
                             out.printf("%s,%s,%d,TIMEOUT_SKIPPED,0,0%n", algoName, type.name(), size);
                             continue;
                         }
@@ -162,12 +166,22 @@ public class BenchmarkRunner {
         System.out.println("Benchmark complete. Saved to " + csvPath.toAbsolutePath());
     }
 
-    private static boolean shouldSkipQuadratic(SortingAlgorithm algo, String name) {
+    private static boolean shouldSkipQuadratic(SortingAlgorithm algo, String name, DataType type) {
         if (LogLinearSorts.isWorstCaseQuadratic(algo)) {
-            return true;
+            return type == DataType.SORTED
+                    || type == DataType.NEARLY_SORTED
+                    || type == DataType.REVERSED;
         }
         String lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("bubble") || lower.contains("selection") || lower.contains("insertion");
+        if (lower.contains("selection")) {
+            return true;
+        }
+        if (lower.contains("bubble") || lower.contains("insertion")) {
+            return type == DataType.RANDOM
+                    || type == DataType.REVERSED
+                    || type == DataType.FEW_UNIQUE;
+        }
+        return false;
     }
 
     private static void writeEnvInfo(Path target) throws IOException {

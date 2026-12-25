@@ -131,7 +131,8 @@ def main() -> None:
     # (d) Comparisons vs. Swaps breakdown (exclude uncounted sentinels like JavaBuiltinSort = -1)
     if not sub_target.empty:
         ops = sub_target.groupby("Algorithm")[["Comparisons", "Swaps"]].mean().dropna()
-        ops = ops[(ops["Comparisons"] > 0) & (ops["Swaps"] > 0)]
+        ops = ops[(ops["Comparisons"] >= 0) & (ops["Swaps"] >= 0)]
+        ops = ops[(ops["Comparisons"] > 0) | (ops["Swaps"] > 0)]
         if not ops.empty:
             ops.plot(kind="bar", figsize=(10, 5), logy=True)
             plt.ylabel("Operation Count (log scale)")
